@@ -17,6 +17,8 @@
 # Go workspace file
 go.work
 tmp/
+vendor/
+main
 
 # IDE specific files
 .vscode
