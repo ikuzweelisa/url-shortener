@@ -120,3 +120,21 @@ func (q *Queries) GetUrlByOriginalUrl(ctx context.Context, originalUrl string) (
 	)
 	return i, err
 }
+
+const getUrlByShortUrl = `-- name: GetUrlByShortUrl :one
+
+SELECT id, url, original_url, created_at, updated_at FROM urls WHERE url=$1 LIMIT 1
+`
+
+func (q *Queries) GetUrlByShortUrl(ctx context.Context, url string) (Url, error) {
+	row := q.db.QueryRow(ctx, getUrlByShortUrl, url)
+	var i Url
+	err := row.Scan(
+		&i.ID,
+		&i.Url,
+		&i.OriginalUrl,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}

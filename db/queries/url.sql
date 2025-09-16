@@ -19,4 +19,8 @@ SELECT * FROM urls;
 
 DELETE FROM urls WHERE id=$1;
 
+-- name: GetUrlByShortUrl :one
+
+SELECT * FROM urls WHERE url=$1 LIMIT 1;
+
 
