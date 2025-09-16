@@ -1,53 +1,43 @@
-# Project url-shortener
+# URL Shortener
 
-One Paragraph of project description goes here
+A simple and Tiny URL Generator.
 
-## Getting Started
+## Prerequisites
 
-These instructions will get you a copy of the project up and running on your local machine for development and testing purposes. See deployment for notes on how to deploy the project on a live system.
+- Docker
+- [Goose](https://github.com/pressly/goose) - Database migration tool
+- [SQLC](https://sqlc.dev/) - SQL Compiler
 
-## MakeFile
+## Setup
 
-Run build make command with tests
+### Start Database
+
 ```bash
-make all
+docker compose up -d
 ```
 
-Build the application
+### Run Migrations
+
+```bash
+goose up
+```
+
+## Development
+
+Build the application:
+
 ```bash
 make build
 ```
 
-Run the application
+Run with live reload:
+
 ```bash
 make run
 ```
-Create DB container
-```bash
-make docker-run
-```
 
-Shutdown DB Container
-```bash
-make docker-down
-```
+Clean build artifacts:
 
-DB Integrations Test:
-```bash
-make itest
-```
-
-Live reload the application:
-```bash
-make watch
-```
-
-Run the test suite:
-```bash
-make test
-```
-
-Clean up binary from the last build:
 ```bash
 make clean
 ```
