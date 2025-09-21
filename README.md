@@ -10,7 +10,13 @@ A simple and Tiny URL Generator.
 
 ## Setup
 
-### Start Database
+### Envirnoment Variables
+
+```bash
+cp .env.example .env
+```
+
+### Start Databases
 
 ```bash
 docker compose up -d

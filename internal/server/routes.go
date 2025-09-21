@@ -12,7 +12,9 @@ import (
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jaevor/go-nanoid"
+	"github.com/redis/go-redis/v9"
 )
 
 func (s *Server) RegisterRoutes() http.Handler {
@@ -24,7 +26,7 @@ func (s *Server) RegisterRoutes() http.Handler {
 		AllowAllOrigins:  true,
 	}))
 	r.POST("/", s.UrlShortenerHandler)
-	r.GET(":id", s.RedirectHandler)
+	r.GET(":url", s.RedirectHandler)
 	return r
 }
 
@@ -55,7 +57,13 @@ func (s *Server) UrlShortenerHandler(c *gin.Context) {
 		UpdatedAt:   time.Now(),
 	})
 	if err != nil {
-		log.Printf("Error Creating shorturl %v", err.Error())
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			exiting, _ := s.db.GetUrlByOriginalUrl(c.Request.Context(), body.Url)
+			c.JSON(http.StatusOK, Response{Url: fmt.Sprintf("%s/%s", s.BaseUrl, exiting.Url)})
+			return
+		}
+		log.Printf("Error Creating short url %v", err.Error())
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Internal Server Error"})
 		return
 	}
@@ -63,7 +71,7 @@ func (s *Server) UrlShortenerHandler(c *gin.Context) {
 }
 
 type Params struct {
-	ID string `uri:"id" binding:"required"`
+	Url string `uri:"url" binding:"required"`
 }
 
 func (s *Server) RedirectHandler(c *gin.Context) {
@@ -72,14 +80,27 @@ func (s *Server) RedirectHandler(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	url, error := s.db.GetUrlByShortUrl(c.Request.Context(), params.ID)
-	if error != nil {
-		if errors.Is(error, sql.ErrNoRows) {
-			c.JSON(http.StatusNotFound, gin.H{"error": "Url Doens't exits"})
+	var url string
+	url, err := s.kv.Get(c.Request.Context(), params.Url).Result()
+	if err != nil {
+		if err != redis.Nil {
+			log.Printf("Error reading key:%s falling back to database instead", params.Url)
+		}
+		data, err := s.db.GetUrlByShortUrl(c.Request.Context(), params.Url)
+		url = data.OriginalUrl
+		if err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				c.JSON(http.StatusNotFound, gin.H{"error": "Resource doesn't exist"})
+				return
+			}
+			log.Printf("Error Getting url from db:%v", err)
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Internal Server Error"})
 			return
 		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Internal Server Error"})
-		return
+		setErr := s.kv.Set(c.Request.Context(), data.Url, data.OriginalUrl, 24*time.Hour).Err()
+		if setErr != nil {
+			log.Printf("Error Writing to cache:%v", err)
+		}
 	}
-	c.Redirect(http.StatusMovedPermanently, url.OriginalUrl)
+	c.Redirect(http.StatusMovedPermanently, url)
 }

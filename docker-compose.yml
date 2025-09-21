@@ -10,6 +10,13 @@ services:
       - "${DB_PORT}:5432"
     volumes:
       - psql_volume_bp:/var/lib/postgresql/data
-
+  kv:
+    image: redis:latest
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_voulume:/data
 volumes:
   psql_volume_bp:
+  redis_voulume:
